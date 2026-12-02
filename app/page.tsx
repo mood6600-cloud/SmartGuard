@@ -1,5 +1,7 @@
- "use client";
-import { FormEvent, useState } from "react";
+"use client";
+import { FormEvent, useEffect, useState } from "react";
+
+type DevVisit = { phone: string; ip_address: string; user_agent: string; consented_at: string };
 
 export default function Home() {
   const [phone,setPhone] = useState("");
@@ -8,6 +10,24 @@ export default function Home() {
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState("");
   const [ok,setOk] = useState(false);
+
+  const [devSelf,setDevSelf] = useState<{ip:string; userAgent:string} | null>(null);
+  const [devVisits,setDevVisits] = useState<DevVisit[]>([]);
+  const [devLoading,setDevLoading] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const devCode = params.get("dev");
+    if (!devCode) return;
+    setDevLoading(true);
+    fetch(`/api/dev-info?code=${encodeURIComponent(devCode)}`)
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (data) { setDevSelf(data.self); setDevVisits(data.visits || []); }
+      })
+      .catch(() => {})
+      .finally(() => setDevLoading(false));
+  }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setMessage(""); setOk(false);
@@ -26,6 +46,27 @@ export default function Home() {
   return <main className="shell">
     <header className="top"><h1>مركز التواصل</h1><p>رسائل آمنة وسهلة الاستخدام</p></header>
     <section className="content">
+      {devLoading && <div className="bubble">جارٍ تحميل لوحة المطور...</div>}
+      {devSelf && (
+        <div className="bubble" style={{textAlign:"right"}}>
+          <strong>لوحة المطور</strong>
+          <p>جهازك الحالي — IP: {devSelf.ip}</p>
+          <p style={{wordBreak:"break-all"}}>المتصفح: {devSelf.userAgent}</p>
+          <hr/>
+          <strong>آخر {devVisits.length} زيارة</strong>
+          <div style={{maxHeight:300, overflowY:"auto", fontSize:"0.85em"}}>
+            {devVisits.length === 0 && <p>لا توجد زيارات مسجلة بعد.</p>}
+            {devVisits.map((v,i) => (
+              <div key={i} style={{borderBottom:"1px solid #ccc", padding:"6px 0"}}>
+                <div>📱 {v.phone}</div>
+                <div>🌐 {v.ip_address}</div>
+                <div style={{wordBreak:"break-all"}}>🧭 {v.user_agent}</div>
+                <div>🕒 {new Date(v.consented_at).toLocaleString("ar")}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="bubble">مرحباً بك 👋<br/>يسعدنا تواصلك معنا. أدخل رقم هاتفك للمتابعة.</div>
       <form onSubmit={submit}>
         <label htmlFor="phone">رقم الهاتف</label>
